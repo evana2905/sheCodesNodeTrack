@@ -1,26 +1,21 @@
 const { test, expect } = require('@playwright/test');
+const { adminLogin, OPENEMR_URL } = require('./helpers');
 
-test.describe('Authentication Tests (FR1, FR11)', () => {
-
-  test('TC1: Valid Login (Admin)', async ({ page }) => {
-    await page.goto('https://demo.openemr.io/openemr');
-
-    await page.fill('#authUser', 'admin');
-    await page.fill('#clearPass', 'pass');
-    await page.click('#login-button');
-
-    await expect(page.locator('text=Dashboard')).toBeVisible();
+test.describe('Authentication Tests', () => {
+  test('TC1 - Valid Admin Login', async ({ page }) => {
+    await adminLogin(page);
+    await expect(page.locator('#mainBox')).toBeVisible();
   });
 
-  test('TC2: Invalid Login', async ({ page }) => {
-    await page.goto('https://demo.openemr.io/openemr' );
-    
-
-    await page.fill('#authUser', 'admin');
-    await page.fill('#clearPass', 'wrongpass');
-    await page.click('#login-button');
-
-    await expect(page.locator('text=Login failed')).toBeVisible();
-  });
-
+ test('TC2 - Invalid Login', async ({ page }) => {
+  await page.goto(OPENEMR_URL);
+  await page.fill('input[name="authUser"]', 'wrong');
+  await page.fill('input[name="clearPass"]', 'wrong');
+  await page.click('button[type="submit"], #login-button');
+  
+  // Wait for any text that indicates failure
+  await page.waitForSelector('text=Invalid', { timeout: 5000 });
+  const error = page.locator('text=Invalid');
+  await expect(error).toBeVisible();
+});
 });

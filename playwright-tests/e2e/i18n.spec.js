@@ -1,13 +1,21 @@
 const { test, expect } = require('@playwright/test');
+const { OPENEMR_URL } = require('./helpers');
 
-test('TC12: Language Change (FR10)', async ({ page }) => {
-  await page.goto('https://demo.openemr.io/openemr');
-
-  await page.selectOption('#languageChoice', 'Spanish');
-
-  await page.fill('#authUser', 'admin');
-  await page.fill('#clearPass', 'pass');
-  await page.click('#login-button');
-
-  await expect(page.locator('text=Tablero')).toBeVisible();
+test.describe('Internationalization Tests', () => {
+  test('TC12 - Change Interface Language to Spanish', async ({ page }) => {
+    await page.goto(OPENEMR_URL);
+    
+    // Correct locator syntax
+    const languageSelect = page.locator('select[name="language"], #language_select, #language');
+    await expect(languageSelect).toBeVisible({ timeout: 5000 });
+    
+    await languageSelect.selectOption('es');
+    await page.fill('input[name="authUser"]', 'admin');
+    await page.fill('input[name="clearPass"]', 'pass');
+    await page.click('button[type="submit"], #login-button');
+    
+    // Verify Spanish UI text
+    const spanishText = page.locator('text=Pacientes, text=Citas, text=Informes');
+    await expect(spanishText).toBeVisible({ timeout: 10000 });
+  });
 });

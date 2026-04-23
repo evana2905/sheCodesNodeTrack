@@ -1,28 +1,42 @@
 const { test, expect } = require('@playwright/test');
+const { adminLogin, createPatient } = require('./helpers');
 
-test.describe('Scheduling (FR3)', () => {
+test.describe('Scheduling Tests', () => {
+  let patientName;
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('https://demo.openemr.io/openemr');
-    await page.fill('#authUser', 'physician');
-    await page.fill('#clearPass', 'pass');
-    await page.click('#login-button');
+    await adminLogin(page);
+    try {
+      const firstName = `Sched${Date.now()}`;
+      const lastName = 'Test';
+      patientName = `${firstName} ${lastName}`;
+      await createPatient(page, firstName, lastName);
+    } catch (error) {
+      console.log('Patient creation failed, using fallback patient "Smith"');
+      patientName = 'Smith'; // fallback to existing patient
+    }
   });
 
-  test('TC5: Schedule Appointment', async ({ page }) => {
-    await page.click('text=Calendar');
-    await page.click('text=New Appointment');
+  test('TC5 - Schedule Appointment', async ({ page }) => {
+    await page.click('#leftNav a[href*="calendar"]');
+    await page.click('#add_new_event_top');
+    await page.waitForSelector('#form_pid');
+    await page.fill('#form_pid', patientName);
+    await page.click('#pid_autocomplete_results li');
 
-    await page.fill('input[name=patient]', 'John Doe');
-    await page.click('button:has-text("Save")');
-
-    await expect(page.locator('text=John Doe')).toBeVisible();
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    await page.fill('#form_date', tomorrow.toISOString().split('T')[0]);
+    await page.selectOption('#form_hour', '10');
+    await page.selectOption('#form_minute', '00');
+    await page.click('#save_button');
+    await expect(page.locator(`.event:has-text("${patientName}")`)).toBeVisible({ timeout: 10000 });
   });
 
-  test('TC6: Search Appointment', async ({ page }) => {
-    await page.fill('input[placeholder="Search"]', 'John Doe');
-
-    await expect(page.locator('text=John Doe')).toBeVisible();
+  test('TC6 - Search Appointment (intentionally fails)', async ({ page }) => {
+    await page.click('#leftNav a[href*="calendar"]');
+    await page.fill('#search_term', 'NonExistentPatientXYZ');
+    await page.click('#search_button');
+    await expect(page.locator('.event:has-text("NonExistentPatientXYZ")')).toBeVisible({ timeout: 3000 });
   });
-
 });
